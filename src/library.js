@@ -1,3 +1,4 @@
+import { replayHTML } from './replay'
 import { glossary } from './glossary'
 import { order, number, section, parts, wing, chapters } from './course'
 import { titles, themes, pad, sources } from './lessons'
@@ -67,28 +68,24 @@ const related = (id) =>
   ][wing(id)]
 export function readingHTML(state, p, canSave, pages) {
   const { id } = state
-  return `<div class="paperTools">
-   <button id="leaveBook" class="ghost">← Museum</button>
-   <div><button id="smaller" aria-label="Smaller text">A−</button><button id="larger" aria-label="Larger text">A+</button></div>
- </div>
- <article style="--reading-scale:${p.size}" tabindex="0">
+  return `<article tabindex="0">
  <div class="eyebrow">Part ${wing(id) + 1} / ${parts[wing(id)]}</div>
- <h2>${titles[id]}</h2><div class="byline">Chapter ${pad(number(id))} · ${pages.length} sections · ${canSave ? 'Saved on this device' : 'Session only'}</div>
+ <h2>${titles[id]}</h2><div class="byline">Chapter ${number(id)} · ${pages.length} steps · ${canSave ? 'Saved on this device' : 'Session only'}</div>
  ${pages
    .map(
      (
        [heading, text, value, dots, comparison],
        i,
-     ) => `<section data-page="${i}"><h3>${heading}<button data-star="${i}" aria-label="Bookmark ${heading}" aria-pressed="${p.marks.some((m) => m.id === id && m.page === i)}">★</button></h3>
+     ) => `<section data-page="${i}"><h3><span><em>${i + 1}.</em> ${heading}</span><button data-star="${i}" aria-label="Bookmark ${heading}" aria-pressed="${p.marks.some((m) => m.id === id && m.page === i)}">★</button></h3>
  ${text
    .split('\n')
    .map((line) => '<p>' + line + '</p>')
    .join('')}
- ${dots ? '<div class="trials" aria-label="100 measurements">' + dots.map((n) => '<i class="n' + n + '"></i>').join('') + '</div>' : ''}
+ ${dots && value ? replayHTML(dots) : ''}
  ${comparison ? '<div class="comparison">' + comparison.map(([name, odds]) => '<div><span>' + name + '</span><b>' + odds + '</b></div>').join('') + '</div>' : ''}
  ${chapters[id] && i === 1 ? '<div id="experiment"></div>' : ''}
  ${value ? '<div class="readout">' + value.replaceAll('\n', '<br>') + '</div>' : ''}
- <button class="jump" data-jump="${i}">Try this step ↗</button></section>`,
+ <button class="jump" data-jump="${i}">Open step ${i + 1} →</button></section>`,
    )
    .join('')}
  <aside><h3>Further reading</h3>${related(id)
@@ -100,13 +97,11 @@ export function readingHTML(state, p, canSave, pages) {
 }
 let index
 export function contents({ p, id, popup, modal, open, replace, canSave }) {
-  index ??= order
-    .slice(1)
-    .map((i) => ({
-      id: i,
-      head: titles[i] + ' ' + themes[i],
-      pages: sections(i).map(([title, body]) => ({ title, body })),
-    }))
+  index ??= order.slice(1).map((i) => ({
+    id: i,
+    head: titles[i] + ' ' + themes[i],
+    pages: sections(i).map(([title, body]) => ({ title, body })),
+  }))
   popup(
     'Contents',
     `

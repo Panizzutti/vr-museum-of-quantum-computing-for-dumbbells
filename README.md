@@ -14,9 +14,19 @@ In the first chapter you compare a sideways qubit with a random mixture of up an
 
 Use **Review** to go back after a check. You can move on at any time. In the original eight exhibits, **Explore freely** opens extra controls and **Go deeper** explains the model. The other chapters put controls beside each step.
 
-Prefer longer explanations? Choose **Read the book** at the entrance or the book icon in any chapter. Scroll to move the model along with the text. Adjust the type with **A−** and **A+**, or choose **Try this step** to open that section in the museum.
+### Two ways to study the same chapter
 
-![Reading mode with the first chapter next to its interactive qubit](docs/reading.jpg)
+**Step by step** gives you one explanation and experiment at a time. **Full chapter** puts the same steps on a single scrolling page, with numbered headings and references. Select **Open step** to return to a specific experiment. The model follows your place. Use **A−** or **A+** to adjust text size in either view.
+
+![Full chapter view with numbered steps beside the interactive qubit](docs/reading.jpg)
+
+### Replay your measurements
+
+In chapter 1, step 7, select **Replay**. Each dot represents one trial. Pause after ten dots or drag the slider. How much does one more result change the percentage of ones? Try the same thing near the end. The dashed line marks 50%.
+
+Replay uses your existing results. **Run another 100** collects a new batch.
+
+![One hundred results and a running percentage with a replay slider](docs/experiment.jpg)
 
 ## Find your place
 
@@ -33,9 +43,11 @@ Prefer longer explanations? Choose **Read the book** at the entrance or the book
 | [Computing with circuits](https://panizzutti.github.io/vr-museum-of-quantum-computing-for-dumbbells/#chapter-17) | 17–24 | Trace reversible logic, simulate time evolution, visit the Shor exhibit and search for a low-energy state. |
 | [From noise to hardware](https://panizzutti.github.io/vr-museum-of-quantum-computing-for-dumbbells/#chapter-25) | 25–32 | Diagnose faults, explore superconducting chips, ions and atoms, then design your own test of a hardware claim. |
 
-![A hands-on variational experiment showing how energy changes with the preparation angle](docs/experiment.jpg)
-
 ## Move around
+
+Tap the number beside the model to enter the gallery. Each exhibit carries its chapter number. The first gallery covers 1–8, the second 9–16, and so on. Select a number at the bottom to jump straight to that exhibit.
+
+![Numbered qubit exhibit with the gallery navigation below](docs/gallery.jpg)
 
 Drag or swipe the scene to look around a gallery. Face a display and watch its base light up. **Tap the display or its name** to approach it. On a keyboard, walk with **W A S D**. As you walk forward the prompt fills with light and the exhibit opens when you get close. Select the current display to return to its lesson.
 

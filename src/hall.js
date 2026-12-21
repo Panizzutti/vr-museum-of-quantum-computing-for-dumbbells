@@ -8,7 +8,6 @@ import {
   box,
   glow,
   ring,
-  label,
   texture,
   points,
   atrium,
@@ -16,7 +15,7 @@ import {
   blue,
   fire,
 } from './art'
-import { inWing, slot, wing } from './course'
+import { inWing, number, wing } from './course'
 import { exhibit } from './exhibits'
 import { sculpture } from './sculptures'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -172,6 +171,28 @@ function architecture(scene) {
   scene.add(sun)
   return center
 }
+// A camera-facing enamel number plate stays legible from either side of the hall.
+function exhibitNumber(stand, id) {
+  const map = texture(256, 256, (c) => {
+    c.beginPath()
+    c.arc(128, 128, 121, 0, TAU)
+    c.fillStyle = '#0c1522'
+    c.fill()
+    c.strokeStyle = '#ff8848'
+    c.lineWidth = 7
+    c.stroke()
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.fillStyle = '#fff4e7'
+    c.font = '640 134px "Inter Variable", sans-serif'
+    c.fillText(String(number(id)), 128, 135)
+  })
+  const marker = new T.Sprite(new T.SpriteMaterial({ map, fog: false, depthWrite: false }))
+  marker.position.set(0, 4.55, 0)
+  marker.scale.setScalar(1.13)
+  stand.add(marker)
+  return marker
+}
 export function buildHall(scene) {
   scene.background = new T.Color(0x091321)
   scene.fog = new T.FogExp2(0x0f1d30, 0.033)
@@ -197,12 +218,18 @@ export function buildHall(scene) {
       if (!shows.has(id)) {
         const art = group(stand)
         const animate = !id ? atrium(art) : id <= 8 ? sculpture(id, art) : exhibit(id, art)
-        shows.set(id, { art, animate })
+        shows.set(id, { art, animate, marker: id ? exhibitNumber(art, id) : null })
       }
       for (const [key, { art }] of shows) art.visible = key === id
       beacon.visible = pool.visible = focus === id
       if (beacon.visible) beacon.scale.setScalar(1 + 0.02 * Math.sin(time * 3))
-      shows.get(id).animate(time, index === id ? state : null)
+      const { marker, animate } = shows.get(id)
+      if (marker) {
+        marker.visible = free
+        marker.scale.setScalar(focus === id ? 1.32 : 1.13)
+        marker.position.y = 4.55 + 0.04 * Math.sin(time * 1.6 + bay)
+      }
+      animate(time, index === id ? state : null)
     }
   }
 }

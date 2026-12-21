@@ -1,4 +1,3 @@
-#reader.active,
 #star[aria-pressed='true'],
 [data-star][aria-pressed='true'] {
   color: var(--orange);
@@ -25,11 +24,11 @@
   font: 12px var(--mono);
   letter-spacing: 0.04em;
 }
-#openBook {
+#browse {
   height: 54px;
   padding-inline: 21px;
 }
-#openBook svg {
+#browse svg {
   width: 18px;
 }
 .resumeLine {
@@ -148,42 +147,15 @@
 #results .file {
   padding-inline: 13px;
 }
-.reading main {
-  background: linear-gradient(156deg, #111f2de8, #0b1420fc);
-  border: 1px solid #334455;
-  border-radius: 19px;
-  left: var(--side);
-  width: min(50vw, 830px);
-  max-width: unset;
-  padding: 0;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  max-height: none;
-  height: 74dvh;
-  overflow: hidden;
-}
-.reading article {
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  position: relative;
-  scrollbar-color: #405b72 transparent;
-  scrollbar-width: thin;
-  padding: clamp(20px, 3vw, 54px);
-  outline-offset: -3px;
-}
-.paperTools,
 .paperFoot,
 .reading article h3 {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  justify-content: space-between;
 }
-.paperTools,
 .paperFoot {
-  padding: 12px 24px;
+  padding: 10px 0;
   color: #9fbbd4;
-  border-bottom: 1px solid #ffffff17;
-  font-size: 14px;
 }
 .paperFoot {
   border-top: 1px solid #ffffff17;
@@ -249,14 +221,13 @@
   font-size: clamp(32px, min(3.9vw, 6.6vh), 78px);
 }
 @media (max-width: 980px) {
-  #reader span,
   #map span {
     display: none;
   }
   .home .actions {
     flex-wrap: wrap;
   }
-  #openBook {
+  #browse {
     height: 46px;
     padding: 0 15px;
   }
@@ -271,51 +242,9 @@
   nav {
     gap: 19px;
   }
-  #reader,
   #map,
   #audio {
     min-width: 24px;
-  }
-  .reading main {
-    left: 3vw;
-    width: 94vw;
-    bottom: 10dvh;
-    top: auto;
-    transform: none;
-    height: 60dvh;
-    max-height: none;
-    max-width: none;
-    padding: 0;
-  }
-  .reading article {
-    padding: 20px;
-  }
-  .reading article p {
-    font-size: calc(16px * var(--reading-scale));
-  }
-  .paperTools,
-  .paperFoot {
-    padding: 10px 16px;
-  }
-  .reading article h3 {
-    font-size: calc(20px * var(--reading-scale));
-  }
-  .reading article h2 {
-    font-size: 32px;
-  }
-  .reading article .eyebrow {
-    font-size: 9px;
-  }
-  .lesson:not(.reading) h2 {
-    font-size: clamp(26px, 3.65dvh, 40px);
-    margin: 11px 0;
-  }
-  .progress {
-    margin: 4px 0 -6px;
-    font-size: 10px;
-  }
-  .lesson main {
-    max-height: 56dvh;
   }
   .home .actions {
     gap: 9px;
@@ -330,7 +259,7 @@
     font-size: 11px;
     margin-top: 10px;
   }
-  #openBook {
+  #browse {
     font-size: 13px;
     gap: 7px;
     padding: 0 13px;
@@ -355,13 +284,6 @@
   }
 }
 @media (max-height: 540px) and (orientation: landscape) {
-  .reading main {
-    top: 50%;
-    transform: translateY(-50%);
-    left: 3vw;
-    width: 50vw;
-    height: 72dvh;
-  }
   .home main {
     bottom: auto;
   }
@@ -372,7 +294,7 @@
     display: none;
   }
   .home .primary,
-  #openBook {
+  #browse {
     font-size: 12px;
     padding: 0 12px;
     height: 36px;
@@ -380,7 +302,7 @@
 }
 @media (max-width: 360px) {
   .home .primary,
-  #openBook {
+  #browse {
     font-size: 12px;
     padding: 0 10px;
   }

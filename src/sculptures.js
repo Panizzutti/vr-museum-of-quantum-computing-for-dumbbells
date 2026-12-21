@@ -38,11 +38,21 @@ function qubit(g) {
     bead(mixed, 0.085, warm, 0, sign * 1.3, 0)
     label(mixed, '50%', 0.45, sign * 1.3, 0, 0.24, '#ffb485')
   }
+  let from = 0,
+    target,
+    started
   return (t, s) => {
     mixed.visible = !!s.mixed
     mixed.rotation.z = s.compare?.after ? PI / 2 : 0
     arrow.visible = !mixed.visible
-    arrow.rotation.z = (-tilt(s) * PI) / 180
+    const angle = (-tilt(s) * PI) / 180
+    if (angle !== target) {
+      from = target == null ? angle : arrow.rotation.z
+      target = angle
+      started = t
+    }
+    const turn = Math.atan2(Math.sin(target - from), Math.cos(target - from))
+    arrow.rotation.z = t === 0 ? target : from + turn * T.MathUtils.smoothstep(t - started, 0, 0.54)
     globe.rotation.y = t * 0.14
   }
 }

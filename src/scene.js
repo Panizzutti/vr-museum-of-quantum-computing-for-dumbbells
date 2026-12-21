@@ -27,7 +27,11 @@ export function createScene(getState, visit) {
     drag = null,
     hover = -1
   const id = () => getState().id
-  const isReading = () => document.body.classList.contains('reading')
+  const trail = document.createElement('div')
+  trail.id = 'exhibits'
+  trail.setAttribute('role', 'group')
+  trail.setAttribute('aria-label', 'Exhibits in this gallery')
+  document.body.append(trail)
   const stands = Array.from({ length: 9 }, (_, i) =>
     vec(15 * Math.sin((i * TAU) / 9), 0, 15 - 15 * Math.cos((i * TAU) / 9)),
   )
@@ -38,18 +42,21 @@ export function createScene(getState, visit) {
       portrait = matchMedia('(max-width:740px),(max-aspect-ratio:9/10)').matches && !(w > h && h <= 540)
     camera.clearViewOffset()
     camera.aspect = w / h
-    camera.fov = portrait
-      ? Math.max(isReading() ? 92 : 76, (2 * Math.atan((0.385 * h) / w) * 180) / Math.PI)
-      : Math.max(51, (2 * Math.atan(((isReading() ? 0.72 : 0.59) * h) / w) * 180) / Math.PI)
-    if (!free)
-      camera.setViewOffset(
-        w,
-        h,
-        portrait ? 0 : -w * (isReading() ? 0.24 : w / h < 1.38 ? 0.196 : 0.172),
-        portrait ? h * (isReading() ? 0.285 : id() ? 0.245 : 0.217) : -h * 0.014,
-        w,
-        h,
-      )
+    const studying = id() && !free
+    // Keep the entire plinth in the open region beside (or above) the text.
+    const bounds = document.querySelector('#study').getBoundingClientRect()
+    const space = portrait ? bounds.top - 46 : w - bounds.width
+    const focal = free
+      ? Math.min(h * 0.75, w * 0.94)
+      : studying
+        ? Math.min(h * 0.98, Math.max(1, space) * (portrait ? 1.47 : 1.04))
+        : Math.min(h * (portrait ? 0.64 : 1.05), w / (portrait ? 0.77 : 1.18))
+    camera.fov = (2 * Math.atan(h / (2 * focal)) * 180) / Math.PI
+    if (!free) {
+      const offsetX = portrait ? 0 : studying ? -bounds.width / 2 : -w * (w / h < 1.38 ? 0.196 : 0.172)
+      const offsetY = portrait ? (studying ? (h - bounds.top - 46) / 2 : h * 0.217) : -h * 0.014
+      camera.setViewOffset(w, h, offsetX, offsetY, w, h)
+    }
     camera.updateProjectionMatrix()
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.8, Math.sqrt(3000000 / (w * h))))
     renderer.setSize(w, h, false)
@@ -63,7 +70,10 @@ export function createScene(getState, visit) {
     prompt.textContent =
       n < 0
         ? 'Look toward a glowing display'
-        : (n === id() ? 'Return to ' : n === 0 ? 'Visit ' : 'Open ') + titles[n]
+        : (n === id() ? 'Return to ' : n === 0 ? 'Visit ' : 'Open ') +
+          (n ? 'Exhibit ' + number(n) + ' · ' : '') +
+          titles[n]
+    for (const b of trail.children) b.classList.toggle('lit', +b.dataset.id === n)
     prompt.disabled = n < 0
     prompt.classList.toggle('ready', n >= 0)
   }
@@ -88,6 +98,24 @@ export function createScene(getState, visit) {
     if (free) return
     free = true
     document.body.classList.add('free')
+    trail.replaceChildren()
+    for (let i = 1; i < stands.length; i++) {
+      const target = inWing(wing(id()), i)
+      const b = document.createElement('button')
+      b.textContent = number(target)
+      b.title = number(target) + ' · ' + titles[target]
+      b.setAttribute('aria-label', b.title)
+      b.dataset.id = target
+      if (target === id()) b.setAttribute('aria-current', 'page')
+      b.onpointerenter = b.onfocus = () => {
+        hover = target
+      }
+      b.onpointerleave = b.onblur = () => {
+        hover = -1
+      }
+      b.onclick = () => open(target)
+      trail.append(b)
+    }
     yaw = anchor
     resize()
     focus = -2
@@ -100,7 +128,13 @@ export function createScene(getState, visit) {
   // Visitors can approach by walking, tapping a plinth or aiming a controller.
   function approach(n) {
     if (n < 0) return
-    if (still || xr.isPresenting || rig.position.distanceTo(stands[slot(n)]) < 5.6) return open(n)
+    if (
+      still ||
+      xr.isPresenting ||
+      rig.position.distanceTo(stands[slot(n)]) < 5.6 ||
+      rig.position.distanceTo(stands[slot(n)]) > 14
+    )
+      return open(n)
     roam()
     light(n)
     keys.clear()
@@ -127,9 +161,13 @@ export function createScene(getState, visit) {
       if (!free && !xr.isPresenting && i !== slot(id())) continue
       const center = p.clone().setY(1.95)
       const hit = ray.intersectSphere(new T.Sphere(center, 1.95), vec())
+      const sign =
+        i &&
+        (free || xr.isPresenting) &&
+        ray.intersectSphere(new T.Sphere(center.clone().setY(4.55), 0.68), vec())
       const ground = ray.intersectPlane(new T.Plane(vec(0, 1, 0), -0.4), vec())
-      if (!hit && !(ground && ground.distanceTo(p) < 2.57)) continue
-      const d = (hit || ground).distanceTo(ray.origin)
+      if (!hit && !sign && !(ground && ground.distanceTo(p) < 2.57)) continue
+      const d = (hit || sign || ground).distanceTo(ray.origin)
       if (d < dist) {
         best = inWing(wing(id()), i)
         dist = d
@@ -179,6 +217,7 @@ export function createScene(getState, visit) {
   window.addEventListener('keydown', (e) => {
     if (document.querySelector('dialog[open]') || xr.isPresenting || e.ctrlKey || e.metaKey || e.altKey)
       return
+    if (e.target.matches?.('input,textarea,select')) return
     if (e.key === 'Escape') reset()
     if (['KeyW', 'KeyS', 'KeyA', 'KeyD'].includes(e.code)) {
       if (e.repeat && !free) return
@@ -261,6 +300,7 @@ export function createScene(getState, visit) {
   return {
     renderer,
     rig,
+    roam,
     reset,
     setXRStep: (fn) => (xrStep = fn),
     pointXR: (ray, select) => {

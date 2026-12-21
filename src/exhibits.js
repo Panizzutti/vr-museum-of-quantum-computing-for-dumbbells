@@ -131,8 +131,9 @@ function draw(g, s) {
       scale = s.id === 9 ? 1.92 / Math.max(...values) : signed ? 1.25 : 1.9
     const h = v * scale,
       col = (s.id === 27 || s.id === 13 ? i === s.v : i % 2) ? fire : blue
-    box(g, span * 0.64, Math.max(0.018, Math.abs(h)), 0.24, col, x, base + h / 2)
-    glow(g, col, span * 1.4, 0.48, x, base + h, 0.02, 0.58)
+    const bar = box(g, span * 0.64, 1, 0.24, col, x, base + h / 2)
+    const cap = glow(g, col, span * 1.4, 0.48, x, base + h, 0.02, 0.58)
+    bar.userData.column = { base, h, cap }
     tag(g, labels[i], x, -1.28, values.length > 6 ? 0.17 : 0.23)
     if (values.length <= 4 && s.id !== 27)
       tag(
@@ -147,14 +148,30 @@ function draw(g, s) {
 export function exhibit(id, p) {
   const g = group(p, 0, 2.18)
   glow(p, 0x296ad0, 5, 4, 0, 2, -1, 0.35)
-  let last
+  let last, changed
+  let bars = []
   return (time, state) => {
     const s = state || { id, v: 0 }
     const k = s.v + '-' + s.seed
     if (k !== last) {
       clear(g)
       draw(g, s)
+      const previous = bars
+      bars = g.children.filter((o) => o.userData.column)
+      changed = time
+      bars.forEach((bar, i) => {
+        const c = bar.userData.column
+        c.from = previous[i]?.userData.column.current ?? c.h
+      })
       last = k
+    }
+    const fraction = time === 0 ? 1 : T.MathUtils.smoothstep(time - changed, 0, 0.42)
+    for (const bar of bars) {
+      const c = bar.userData.column
+      c.current = T.MathUtils.lerp(c.from, c.h, fraction)
+      bar.position.y = c.base + c.current / 2
+      bar.scale.y = Math.max(0.018, Math.abs(c.current))
+      c.cap.position.y = c.base + c.current
     }
     g.rotation.y = 0.085 * Math.sin(time * 0.4)
     for (const o of g.children)

@@ -23,6 +23,7 @@ try {
       if (m.type() === 'error') errors.push(m.text())
     })
     const snap = async (name) => {
+      if (process.env.SKIP_SCREENSHOTS) return
       await page.waitForTimeout(300)
       await page.screenshot({ path: '.qa/' + width + name + '.jpg', quality: 90, timeout: 60000 })
     }
@@ -46,12 +47,29 @@ try {
     await page.goto(url, { timeout: 60000 })
     await ready()
     await snap('')
-    await click('#openBook')
+    assert.equal(await page.getByText('Read the book').count(), 0)
+    await click('#browse')
+    await click('[data-room="1"]')
+    await snap('-start')
+    const size = await page.evaluate(() => ({
+      font: parseFloat(getComputedStyle(document.querySelector('main p')).fontSize),
+      column: document.querySelector('#study').offsetWidth,
+    }))
+    assert.ok(size.column >= width * 0.6 && size.font >= (width > 740 ? 20 : 18))
+    assert.equal(await page.locator('#guided').getAttribute('aria-pressed'), 'true')
+    await click('#reader')
     await page.waitForSelector('article')
     await snap('-reading')
     await click('[data-star="2"]')
     await click('#larger')
     await click('[data-jump="2"]')
+    assert.ok(
+      (await page
+        .locator('main p')
+        .first()
+        .evaluate((p) => parseFloat(getComputedStyle(p).fontSize))) >= (width > 740 ? 23 : 20),
+    )
+    await click('#smaller')
     await click('#star')
     await click('#star')
     assert.equal(await page.locator('#star').getAttribute('aria-pressed'), 'true')
@@ -63,7 +81,43 @@ try {
       for (let i = 0; i < 4; i++) document.querySelector('.actions .primary').click()
     })
     assert.equal(await page.locator('.trials i').count(), 100)
-    let before = await text('.readout')
+    await snap('-counts')
+    const before = await text('.readout')
+    const replay = page.locator('.replay')
+    await click('.transport button')
+    await page.waitForFunction(() => +document.querySelector('.transport input').value >= 3)
+    await click('.transport button')
+    const count = Number(await replay.locator('input').inputValue())
+    assert.ok(count < 100)
+    assert.equal(await replay.locator('i.future').count(), 100 - count)
+    await replay.locator('input').focus()
+    await page.keyboard.press('Home')
+    await page.keyboard.press('ArrowRight')
+    assert.equal(await replay.locator('input').inputValue(), '2')
+    const ones = await replay.locator('.n1:not(.future)').count()
+    assert.equal(await text('.plot strong'), ones * 50 + '%')
+    await page.keyboard.press('End')
+    assert.equal(await text('.readout'), before)
+    await click('#gallery')
+    await snap('-gallery')
+    assert.deepEqual(await page.locator('#exhibits button').allTextContents(), [
+      '1',
+      '2',
+      '3',
+      '4',
+      '5',
+      '6',
+      '7',
+      '8',
+    ])
+    await click('#exhibits button:nth-child(3)')
+    assert.equal(await text('#gallery b'), '3')
+    await click('#gallery')
+    await click('#exhibits button:first-child')
+    assert.equal(await text('.readout'), before)
+    await click('#gallery')
+    await click('#approach')
+    await page.waitForSelector('body.lesson:not(.free)', { state: 'attached' })
     await page.reload({ timeout: 60000 })
     await ready()
     assert.equal(await text('.readout'), before)
@@ -82,12 +136,13 @@ try {
     for (let n = 1; n <= 32; n++) {
       const pos = await text('#position b')
       assert.equal(+pos, n)
+      assert.equal(await text('#gallery b'), String(n))
       if (n === 3 || n === 4 || n === 12 || n === 23 || n === 30) await snap('-ch' + n)
       const result = await page.evaluate(() => {
         const p = document.querySelector('main'),
           overflow = []
         const check = () => {
-          if (p.scrollHeight > p.clientHeight + 1 || p.scrollWidth > p.clientWidth + 1)
+          if (p.scrollWidth > p.clientWidth + 1 || getComputedStyle(p).overflowY !== 'auto')
             overflow.push([
               p.querySelector('h2').textContent,
               p.scrollHeight - p.clientHeight,
@@ -108,7 +163,7 @@ try {
         p.querySelector('.actions .primary').click()
         return overflow
       })
-      if (result.length) console.log(width, n, result)
+      assert.deepEqual(result, [], JSON.stringify({ width, n, result }))
       if (n % 8 === 0) console.log('Passed', width, n)
     }
     await click('#map')
@@ -119,7 +174,7 @@ try {
     await click('#export')
     const transfer = await downloading
     await page.setInputFiles('#import', await transfer.path())
-    await click('#fileStatus button')
+    await page.locator('#fileStatus button').click({timeout:60000})
     await click('#map')
     assert.match(await text('.subtle'), /32 of 32/)
     await click('[data-room="13"]')
@@ -140,7 +195,7 @@ try {
       await page.waitForSelector('body.lesson:not(.free)', { state: 'attached', timeout: 45000 })
       await page.keyboard.up('w')
     } else {
-      await page.touchscreen.tap(198, 213)
+      await page.touchscreen.tap(198, 130)
       await page.waitForSelector('#approach.ready')
       await page.tap('#approach')
       await page.waitForSelector('body.lesson:not(.free)', { state: 'attached' })
