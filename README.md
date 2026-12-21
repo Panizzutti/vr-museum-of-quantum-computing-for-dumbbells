@@ -1,5 +1,9 @@
 # VR Museum of Quantum Computing for Dumbbells
 
+[**Enter the live museum**](https://panizzutti.github.io/vr-museum-of-quantum-computing-for-dumbbells/) · [Jump to the Shor exhibit](https://panizzutti.github.io/vr-museum-of-quantum-computing-for-dumbbells/#5)
+
+Open the museum in a browser and select **Begin tour**. No installation or sign-in required. On a WebXR headset, open the same link and select **Enter VR**.
+
 **Can you tell a qubit from a coin?** Prepare a qubit pointing sideways. Measure it 100 times, starting fresh each time. You’ll get about as many zeros as ones. A coin can do that too.
 
 Now give both preparations the same quantum operation. One keeps producing a random mix. The other gives you **100 zeros**. The first room lets you run that experiment, rewind it, and figure out where the difference came from.
@@ -8,7 +12,7 @@ Now give both preparations the same quantum operation. One keeps producing a ran
 
 Eight self-paced exhibits run in a browser on desktop, phone, or a WebXR headset. No quantum hardware, account, or previous coursework required.
 
-## Start in a browser
+## Run locally
 
 Install [Node.js](https://nodejs.org/) 22.12 or newer and Git, then run
 
@@ -53,7 +57,7 @@ At the end of each guide, **Try a question** checks what you just observed. If y
 
 On desktop, **W A S D** lets you walk around the hall. Press **E** near another exhibit to open it. The **?** button opens the visitor guide and source links. Share a particular room by adding its number to the address, for example `#3` for entanglement.
 
-## Host it for a headset or phone
+## Host your own copy
 
 Build the static site from the project directory after installing dependencies.
 
@@ -67,7 +71,7 @@ npm run preview
 3. Open the hosted HTTPS address directly in the headset browser. Connect the controllers and choose **Enter VR**. Look slightly left for the lesson panel.
 4. Use the trigger to select a button. Choose **Exit VR** to return to the flat view.
 
-For [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages), configure GitHub Actions as the publishing source and use `dist/` as the Pages artifact. A repository URL opens the source code, so use the deployed Pages URL in the headset.
+This repository publishes the built site from the root of the `gh-pages` branch. The source lives on `main`. To update a branch-based deployment, build again and publish the new contents of `dist/` alongside an empty `.nojekyll` file on the publishing branch.
 
 ### If something looks wrong
 
