@@ -10,8 +10,8 @@
     />
     <title>VR Museum of Quantum Computing for Dumbbells</title>
     <link rel="icon" href="./assets/orbit-DZeMGij3.svg" />
-    <script type="module" crossorigin src="./assets/index-DKTzXJCQ.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BFc5OWvH.css">
+    <script type="module" crossorigin src="./assets/index-DsdCUx2Y.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CaX0WpcA.css">
   </head>
   <body>
     <canvas id="world" aria-label="Interactive three-dimensional quantum museum"></canvas>
@@ -22,7 +22,6 @@
       </button>
       <nav>
         <button id="map" aria-label="Contents"><i data-icon="grid"></i><span>Contents</span></button>
-        <button id="reader" aria-label="Reading mode"><i data-icon="book"></i><span>Read</span></button>
         <div class="divider"></div>
         <button id="audio" aria-label="Enable sound" title="Enable sound">
           <i data-icon="mute"></i>
@@ -33,7 +32,23 @@
         <button id="vr"><i data-icon="vr"></i>Enter VR</button>
       </nav>
     </header>
-    <main id="panel"></main>
+    <div id="study">
+      <div class="studyTools">
+        <div class="views" role="group" aria-label="Chapter layout">
+          <button id="guided" title="Study one step at a time">Step by step</button>
+          <button id="reader" title="Scroll through all the steps in this chapter">Full chapter</button>
+        </div>
+        <div class="sizes" role="group" aria-label="Text size">
+          <button id="more" title="More below" aria-label="Scroll down for the rest of this step" hidden>
+            ↓
+          </button>
+          <button id="smaller" aria-label="Smaller text">A−</button>
+          <button id="larger" aria-label="Larger text">A+</button>
+        </div>
+      </div>
+      <main id="panel"></main>
+    </div>
+    <button id="gallery" title="Explore the numbered exhibits"></button>
     <footer>
       <div class="hints">
         <span><i data-icon="mouse"></i>Drag to explore</span
