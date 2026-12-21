@@ -16,6 +16,8 @@ import {
   blue,
   fire,
 } from './art'
+import { inWing, slot, wing } from './course'
+import { exhibit } from './exhibits'
 import { sculpture } from './sculptures'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -181,14 +183,26 @@ export function buildHall(scene) {
     let stand = group(pivot, 0, 0, -15)
     pedestal(stand)
     batch(stand)
-    let art = group(stand)
-    let animate = i ? sculpture(i, art) : atrium(art)
-    return { stand, art, animate }
+    const beacon = ring(stand, 2.38, 0.032, 0xffad6a, 0, 0.46)
+    const pool = glow(stand, fire, 4.2, 1.3, 0, 0.5, 1.5, 0.7)
+    return { stand, beacon, pool, shows: new Map() }
   })
-  return (time, index, state, free) => {
-    for (let [i, s] of stands.entries()) {
-      s.stand.visible = free || index === i
-      if (s.stand.visible) s.animate(time, i === index ? state : null)
+  return (time, index, state, free, focus = -1) => {
+    const floor = wing(index)
+    for (let [bay, display] of stands.entries()) {
+      const id = inWing(floor, bay)
+      const { stand, shows, beacon, pool } = display
+      stand.visible = free || index === id
+      if (!stand.visible) continue
+      if (!shows.has(id)) {
+        const art = group(stand)
+        const animate = !id ? atrium(art) : id <= 8 ? sculpture(id, art) : exhibit(id, art)
+        shows.set(id, { art, animate })
+      }
+      for (const [key, { art }] of shows) art.visible = key === id
+      beacon.visible = pool.visible = focus === id
+      if (beacon.visible) beacon.scale.setScalar(1 + 0.02 * Math.sin(time * 3))
+      shows.get(id).animate(time, index === id ? state : null)
     }
   }
 }

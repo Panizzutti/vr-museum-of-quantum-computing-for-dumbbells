@@ -17,5 +17,6 @@
     "playwright-core": "^1.66.1",
     "vite": "^8.4.5"
   },
-  "private": true
+  "private": true,
+  "license": "MIT"
 }

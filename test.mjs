@@ -146,3 +146,73 @@ assert.equal(circuit(['H', 'Z', 'H']).zero, 0)
 assert.deepEqual(checkLinks([0, 1, 0]), checkLinks([1, 0, 1]))
 assert.equal(noFault(1000).toFixed(3), '0.368')
 console.log('Passed interference, mixture, ambiguous error and reliability checks')
+
+import { order, hashFor, resolveHash, wing, slot, inWing, chapters } from './src/course.js'
+import { totalPages, sections, seek } from './src/tour.js'
+import { settings, figure, sliced } from './src/experiments.js'
+import { blank, portable, restore } from './src/progress.js'
+assert.equal(new Set(order).size, 33)
+assert.equal(resolveHash('#5'), 5)
+let words = 0,
+  steps = 0
+for (const id of order.slice(1)) {
+  assert.equal(resolveHash(hashFor(id)), id)
+  assert.equal(inWing(wing(id), slot(id)), id)
+  const pages = sections(id)
+  steps += pages.length
+  words += pages
+    .map(([h, t]) => h + ' ' + t)
+    .join(' ')
+    .split(/\s+/).length
+  const state = enter(id)
+  const view = () =>
+    tour(state, () => {
+      throw Error('Unexpected chapter change')
+    })
+  assert.equal(pages.length, totalPages(id))
+  for (let i = 0; i < pages.length; i++) {
+    const l = view()
+    assert.equal(state.page, i)
+    assert.equal(l.title, pages[i][0])
+    assert.ok(l.body.length > 45)
+    assert.equal(seek(id, i).page, i)
+    if (chapters[id]) {
+      for (let v = 0; v < settings[id].length; v++) {
+        l.actions[v].run()
+        const f = figure(state)
+        assert.ok(f.values.every(Number.isFinite) && Number.isFinite(f.angle))
+        assert.doesNotMatch(f.caption, /NaN|undefined/)
+      }
+    }
+    l.controls.find((b) => b.primary).run()
+  }
+  assert.equal(state.quiz, true)
+  const answers = view().actions.map((a) => {
+    a.run()
+    return view().correct
+  })
+  assert.equal(answers.filter(Boolean).length, 1)
+}
+const sample = blank()
+sample.last = 32
+sample.states[32] = seek(32, 3)
+sample.completed = [1, 12]
+sample.marks = [{ id: 11, page: 2 }]
+const copy = restore(portable(sample))
+assert.equal(copy.states[32].page, 3)
+assert.deepEqual(copy.marks, sample.marks)
+assert.deepEqual(copy.completed, sample.completed)
+assert.throws(() => restore('{"format":"other"}'))
+assert.ok(Math.abs(sliced(16) - 0.5986) < 0.002)
+assert.equal(figure({ id: 17, v: 2 }).caption, 'Average win rate   85.4%')
+assert.equal(figure({ id: 31, v: 1, seed: 1 }).values.length, 16)
+assert.equal(figure({ id: 32, v: 2, seed: 1 }).values[1], 1)
+console.log('32 chapters ·', steps, 'sections ·', words, 'words in the main route')
+import { readingPlan } from './src/tour.js'
+import { glossary } from './src/glossary.js'
+for (const [term, definition, id] of glossary) assert.ok(term && definition && order.includes(id))
+const measured = seek(1, 6)
+const plan = readingPlan(measured)
+assert.deepEqual(plan.at(6).shots, measured.shots)
+assert.deepEqual(plan.at(10).history[6].shots, measured.shots)
+assert.deepEqual(plan.at(6).shots, plan.pages[6][3])

@@ -1,11 +1,16 @@
 import './style.css'
 import { createScene } from './scene'
-import { titles, themes, pad, sources } from './lessons'
-import { enter, tour } from './tour'
+import { titles, pad } from './lessons'
+import { enter, tour, seek, totalPages, readingPlan } from './tour'
+import { order, number, section, resolveHash, hashFor, chapters } from './course'
+import { load, save } from './progress'
+import { contents, readingHTML, sourceLink, references } from './library'
+import './course.css'
 import { setupVR } from './vr'
 
 const $ = (sel) => document.querySelector(sel)
 const paths = {
+  book: 'M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15',
   grid: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
   full: 'M3 9V4h5 M16 4h5v5 M3 15v5h5 M16 20h5v-5',
   mute: 'M3 9h4l5-4v14l-5-4H3z M16 10l5 5m0-5-5 5',
@@ -70,7 +75,7 @@ $('#audio').onclick = () => {
   if (sound) {
     audio ??= new AudioContext()
     audio.resume()
-    note(state.id)
+    note(number(state.id) % 9)
   } else audio.suspend()
   const b = $('#audio')
   b.innerHTML = icon(sound ? 'sound' : 'mute')
@@ -80,68 +85,205 @@ $('#audio').onclick = () => {
 if (!document.fullscreenEnabled) $('#full').hidden = true
 $('#full').onclick = () =>
   document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
-const sourceLink = (i) =>
-  '<a target="_blank" rel="noopener noreferrer" href="' + sources[i][1] + '">' + sources[i][0] + ' ↗</a>'
 $('#help').onclick = () =>
   popup(
     'Visitor guide',
     `
-<p>Drag to look around and use W, A, S, D to walk. Near another exhibit, press E to open it. Press R or Escape to return to your original view. Use the arrow keys to jump between rooms. On touchscreens, swipe the scene to look around and tap the arrows to travel.</p>
+<p>Drag to look around and use W, A, S, D to walk. Walk toward a lit exhibit to open it, or tap the glowing display. Tap the model during a lesson to look around. Use the arrow keys to jump between rooms. On touchscreens, swipe the scene to look around and tap the arrows to travel.</p>
 <p>Follow the orange button at your own pace. Back restores the previous step. At the end of each guide, choose “Explore freely” to experiment, or try a question. Inside free exploration, “Go deeper” opens the math or engineering. The sound button turns on musical feedback for your actions.</p>
-<h3>In a headset</h3><p>Open the HTTPS site in a WebXR browser. Point a controller at the panel and pull the trigger to interact. Use the Room buttons to teleport. The headset’s system menu also lets you exit.</p>
+<h3>In a headset</h3><p>Open the HTTPS site in a WebXR browser. Point a controller at the panel and pull the trigger to interact. Use the Chapter buttons to teleport. Aim at a display and pull the trigger to open it. The headset’s system menu also lets you exit.</p>
 <h3>About the collection</h3>
 <p>Idealized simulations run locally. The sculptures are teaching models. The hardware gallery is a December 2026 snapshot of published results, including manufacturer reports.</p>
-` + sources.map((_, i) => '<p>' + sourceLink(i) + '</p>').join(''),
+` + references.map((_, i) => '<p>' + sourceLink(i) + '</p>').join(''),
   )
-const idFromHash = () => (/^#[0-8]$/.test(location.hash) ? Number(location.hash.slice(1)) : 0)
-let state = enter(idFromHash()),
+let progress = load(),
+  canSave = save(progress)
+let state = enter(0),
   scene,
-  vr
-let visited = new Set()
-function go(n) {
-  state = enter((n + 9) % 9)
-  history.replaceState(null, '', '#' + state.id)
-  note(state.id)
+  vr,
+  reader = false,
+  scrollTimer
+const remember = () => {
+  if (state.id) {
+    progress.last = state.id
+    progress.states[state.id] = state
+  }
+  canSave = save(progress)
+}
+function toggleMark(id, page) {
+  const index = progress.marks.findIndex((m) => m.id === id && m.page === page)
+  if (index < 0) progress.marks.push({ id, page })
+  else progress.marks.splice(index, 1)
+  remember()
+  return index < 0
+}
+function go(n, page = null, read = reader, replace = false) {
+  clearTimeout(scrollTimer)
+  const next = page != null ? seek(n, page) : (progress.states[n] ?? enter(n))
+  state = next
+  reader = !!(n && read && !scene?.renderer.xr.isPresenting)
+  if (page != null) delete progress.scroll[n]
+  if (!replace && location.hash !== hashFor(n)) history.pushState(null, '', hashFor(n))
+  document.body.classList.toggle('reading', reader)
+  note(number(n) % 9)
   scene?.reset()
   render()
 }
-window.onhashchange = () => go(idFromHash())
+window.onhashchange = () => go(resolveHash(location.hash), null, progress.reader, true)
 function step(d) {
-  go(state.id + d)
+  const n = order[(number(state.id) + d + order.length) % order.length]
+  go(n, null, progress.reader)
 }
 $('#brand').onclick = () => go(0)
 $('#prev').onclick = () => step(-1)
 $('#next').onclick = () => step(1)
-$('#map').onclick = () => {
-  popup(
-    'Exhibit map',
-    '<div class="grid">' +
-      titles
+$('#map').onclick = () =>
+  contents({
+    p: progress,
+    id: state.id,
+    popup,
+    modal,
+    open: go,
+    canSave,
+    replace: (p) => {
+      progress = p
+      save(p)
+      go(p.last, null, p.reader)
+    },
+  })
+function setReader(want) {
+  progress.reader = want
+  go(state.id || progress.last || 1, null, want)
+}
+$('#reader').onclick = () => setReader(!reader)
+function showReader() {
+  const s = state,
+    id = s.id
+  const plan = readingPlan(s)
+  panel.innerHTML = readingHTML(s, progress, canSave, plan.pages)
+  panel.setAttribute('aria-label', titles[id])
+  const choose = (i) => (chapters[id] ? { ...plan.at(i), v: state.v, seed: state.seed } : plan.at(i))
+  function experiment() {
+    const box = $('#experiment')
+    if (!box) return
+    const l = tour({ ...state, quiz: false }, step)
+    box.innerHTML =
+      '<div class="tag">Experiment</div><div class="row">' +
+      l.actions
         .map(
-          (name, i) =>
-            `<button data-room="${i}" class="${i === state.id ? 'active' : ''}"><span class="tag">${pad(i)}</span><span>${name}<small>${themes[i]}${visited.has(i) ? '  ✓' : ''}</small></span></button>`,
+          (a, i) =>
+            '<button data-lab="' +
+            i +
+            '" class="ghost ' +
+            (a.active ? 'active' : '') +
+            '" aria-pressed="' +
+            !!a.active +
+            '">' +
+            a.text +
+            '</button>',
         )
         .join('') +
-      '</div>',
-  )
-  modal.querySelectorAll('[data-room]').forEach(
+      '</div><div class="readout" aria-live="polite">' +
+      l.readout +
+      '</div>'
+    box.querySelectorAll('button').forEach(
+      (b) =>
+        (b.onclick = () => {
+          const k = +b.dataset.lab
+          const moved = choose(state.page)
+          tour(moved, step).actions[k].run()
+          state = moved
+          remember()
+          experiment()
+          box.querySelectorAll('button')[k].focus({ preventScroll: true })
+        }),
+    )
+  }
+  experiment()
+  const paper = panel.querySelector('article')
+  function changeSize(d) {
+    const sizes = [0.9, 1, 1.15, 1.3]
+    progress.size = sizes[Math.max(0, Math.min(3, sizes.indexOf(progress.size) + d))]
+    const fraction = paper.scrollTop / Math.max(1, paper.scrollHeight - paper.clientHeight)
+    paper.style.setProperty('--reading-scale', progress.size)
+    paper.scrollTop = fraction * (paper.scrollHeight - paper.clientHeight)
+    remember()
+  }
+  $('#smaller').onclick = () => changeSize(-1)
+  $('#larger').onclick = () => changeSize(1)
+  $('#leaveBook').onclick = () => setReader(false)
+  $('#bookNext').onclick = () => step(1)
+  if (number(id) === 32) $('#bookNext').textContent = 'Return home'
+  $('#bookQuiz').onclick = () => {
+    const q = choose(totalPages(id) - 1)
+    q.quiz = true
+    progress.states[id] = q
+    progress.reader = false
+    go(id, null, false)
+  }
+  paper.querySelectorAll('[data-jump]').forEach(
     (b) =>
       (b.onclick = () => {
-        modal.close()
-        go(+b.dataset.room)
+        progress.reader = false
+        progress.states[id] = choose(+b.dataset.jump)
+        delete progress.scroll[id]
+        go(id, null, false)
       }),
   )
+  paper
+    .querySelectorAll('[data-star]')
+    .forEach(
+      (b) => (b.onclick = () => b.setAttribute('aria-pressed', String(toggleMark(id, +b.dataset.star)))),
+    )
+  const items = [...paper.querySelectorAll('section')]
+  const fraction = progress.scroll[id]
+  if (fraction != null) paper.scrollTop = fraction * (paper.scrollHeight - paper.clientHeight)
+  else if (s.page) paper.scrollTop = items[s.page].offsetTop - 12
+  const sync = () => {
+    if (!reader || state.id !== id) return
+    const f = paper.scrollTop / Math.max(1, paper.scrollHeight - paper.clientHeight)
+    const top = paper.getBoundingClientRect().top + paper.clientHeight * 0.25
+    const i =
+      f >= 0.998
+        ? items.length - 1
+        : Math.max(
+            0,
+            items.findLastIndex((el) => el.getBoundingClientRect().top <= top),
+          )
+    if (i !== state.page) {
+      state = choose(i)
+    }
+    $('#readingPosition').textContent =
+      'Section ' + (i + 1) + ' / ' + items.length + ' · ' + Math.round(100 * f) + '%'
+    progress.scroll[id] = f
+    progress.states[id] = state
+    clearTimeout(scrollTimer)
+    scrollTimer = setTimeout(remember, 150)
+  }
+  paper.onscroll = sync
+  sync()
 }
+window.addEventListener('pagehide', remember)
 function model() {
   const s = state,
     l = tour(s, step)
+  if (!s.id && progress.last) {
+    l.controls = [
+      { text: 'Resume', primary: true, run: () => go(progress.last, null, progress.reader) },
+      { text: 'Start at 01', run: () => go(1, 0, false) },
+    ]
+    l.resume = section(progress.last) + ' · Step ' + (progress.states[progress.last]?.page + 1 || 1)
+  }
   const local = (a) => ({
     ...a,
     run: () => {
       const page = s.page
       a.run()
       if (s !== state) return
-      note(s.v + 1)
+      if (s.quiz && tour(s, step).correct && !progress.completed.includes(s.id))
+        progress.completed.push(s.id)
+      if (s.page !== page) delete progress.scroll[s.id]
+      note((s.v % 8) + 1)
       render(page === s.page)
     },
   })
@@ -150,11 +292,16 @@ function model() {
 function render(local = false) {
   const l = model(),
     id = state.id
-  visited.add(id)
+  remember()
   document.body.classList.toggle('home', !id)
   document.body.classList.toggle('lesson', !!id)
+  $('#reader').classList.toggle('active', reader)
+  $('#reader').setAttribute('aria-label', reader ? 'Museum view' : 'Reading mode')
+  $('#reader span').textContent = reader ? 'Museum' : 'Read'
   $('#position').innerHTML =
-    `<b>${pad(id)}</b><span><i style="width:${((id + 1) / 9) * 100}%"></i></span>08`
+    `<b>${pad(number(id))}</b><span><i style="width:${(number(id) / 32) * 100}%"></i></span>32`
+  vr?.draw(l)
+  if (reader) return showReader()
   const focused = document.activeElement?.dataset?.act
   const previous = panel.scrollTop
   const keyboard =
@@ -162,8 +309,13 @@ function render(local = false) {
   if (!id) {
     panel.innerHTML = `<div class="eyebrow">VR Museum of</div>
     <h1 aria-label="VR Museum of Quantum Computing for Dumbbells"><span class="title-line">Quantum</span><span class="title-line">Computing</span><em>for Dumbbells</em></h1>
-    <p>${l.body}</p>
-    <div class="actions"><button class="primary" data-act="0">Begin tour ${icon('right')}</button><span class="duration">${icon('clock')} 8 exhibits · Self-paced</span></div>`
+    <p>${l.resume ? 'Continue where you left off.' : l.body}</p>
+    ${l.resume ? '<div class="resumeLine">' + l.resume + '</div>' : ''}
+    <div class="actions"><button class="primary" data-act="0">${l.controls[0].text} ${icon('right')}</button>
+    ${l.resume ? '<button class="ghost" data-act="1">Start at 01</button>' : '<button class="ghost" id="openBook">' + icon('book') + ' Read the book</button>'}</div>
+    <button class="duration" id="syllabus">4 parts · 32 chapters ${icon('right')}</button>`
+    $('#syllabus').onclick = () => $('#map').click()
+    if ($('#openBook')) $('#openBook').onclick = () => setReader(true)
   } else {
     const dots = l.dots
       ? '<div class="trials" aria-hidden="true">' +
@@ -171,7 +323,7 @@ function render(local = false) {
         '</div>'
       : ''
     panel.innerHTML = `<div class="eyebrow">${l.section}</div>
-    ${l.progress ? '<div class="tag progress">' + l.progress + '</div>' : ''}
+    ${l.progress ? '<div class="tag progress">' + l.progress + '<button id="star" aria-label="Bookmark this step" aria-pressed="' + progress.marks.some((m) => m.id === id && m.page === state.page) + '">★</button></div>' : ''}
     <h2>${l.title}</h2>${l.body
       .split('\n')
       .map((line) => '<p>' + line + '</p>')
@@ -191,16 +343,20 @@ function render(local = false) {
   if (local && keyboard && focused != null)
     panel.querySelector('[data-act="' + focused + '"]')?.focus({ preventScroll: true })
   panel.scrollTop = local ? previous : 0
-  vr?.draw(l)
+  if ($('#star'))
+    $('#star').onclick = (e) =>
+      e.currentTarget.setAttribute('aria-pressed', String(toggleMark(id, state.page)))
 }
-render()
+go(resolveHash(location.hash), null, progress.reader, true)
 await Promise.all([
   document.fonts.load('500 16px "Inter Variable"'),
   document.fonts.load('500 16px "JetBrains Mono Variable"'),
 ])
 try {
   scene = createScene(() => state, step)
-  vr = setupVR(scene, model, step, popup)
+  vr = setupVR(scene, model, step, popup, () => {
+    if (reader) go(state.id, null, false)
+  })
 } catch (err) {
   console.error(err)
   popup(

@@ -4,6 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#070c13" />
+    <meta
+      name="description"
+      content="Explore quantum computing through 32 illustrated chapters and interactive experiments on desktop, phone or WebXR. Start with one qubit and learn at your own pace."
+    />
     <title>VR Museum of Quantum Computing for Dumbbells</title>
     <link rel="icon" href="./orbit.svg" />
   </head>
@@ -15,7 +19,8 @@
         <img src="./orbit.svg" alt="" /><span>Quantum Museum</span>
       </button>
       <nav>
-        <button id="map"><i data-icon="grid"></i><span>Exhibit map</span></button>
+        <button id="map" aria-label="Contents"><i data-icon="grid"></i><span>Contents</span></button>
+        <button id="reader" aria-label="Reading mode"><i data-icon="book"></i><span>Read</span></button>
         <div class="divider"></div>
         <button id="audio" aria-label="Enable sound" title="Enable sound">
           <i data-icon="mute"></i>
@@ -29,17 +34,17 @@
     <main id="panel"></main>
     <footer>
       <div class="hints">
-        <span><i data-icon="mouse"></i>Drag to look</span
+        <span><i data-icon="mouse"></i>Drag to explore</span
         ><span class="walk"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span
         ><button id="help" aria-label="Controls and sources" title="Controls and sources">?</button>
       </div>
       <div class="pager">
         <div id="position"></div>
-        <button id="prev" aria-label="Previous exhibit"><i data-icon="left"></i></button
-        ><button id="next" aria-label="Next exhibit"><i data-icon="right"></i></button>
+        <button id="prev" aria-label="Previous chapter"><i data-icon="left"></i></button
+        ><button id="next" aria-label="Next chapter"><i data-icon="right"></i></button>
       </div>
     </footer>
-    <button id="reset">Recenter view <kbd>R</kbd></button>
+    <button id="approach" hidden></button>
     <dialog id="modal"></dialog>
     <script type="module" src="/src/main.js"></script>
   </body>

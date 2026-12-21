@@ -1,11 +1,19 @@
 import * as T from 'three'
 
+import { order, section, parts, wing, number } from './course'
 import { vec, texture, mesh, orb } from './art'
 
 // Draw the same lesson model on a physical, controller-selectable surface in XR.
-export function setupVR({ renderer, rig, reset, setXRStep }, model, step, popup) {
+export function setupVR(
+  { renderer, rig, reset, setXRStep, pointXR },
+  model,
+  step,
+  popup,
+  enterVR = () => {},
+) {
   const xr = renderer.xr,
     button = document.querySelector('#vr')
+  let menu = -1
   let board,
     map,
     ctx,
@@ -17,6 +25,7 @@ export function setupVR({ renderer, rig, reset, setXRStep }, model, step, popup)
   const raycaster = new T.Raycaster()
   function draw(data) {
     if (!board) return
+    if (current?.id !== data.id) menu = -1
     current = data
     const c = ctx
     targets = []
@@ -69,16 +78,79 @@ export function setupVR({ renderer, rig, reset, setXRStep }, model, step, popup)
     c.beginPath()
     c.roundRect(0, 0, W, H, 56)
     c.fill()
+    if (menu >= 0) {
+      font(42, 560)
+      text('Part ' + (menu + 1) + '   /   ' + parts[menu], 62, 85, '#ff884a')
+      for (let i = 0; i < 8; i++) {
+        const pos = menu * 8 + i + 1,
+          id = order[pos]
+        key(
+          {
+            text: section(id),
+            active: id === data.id,
+            run: () => {
+              menu = -1
+              step(pos - number(data.id))
+            },
+          },
+          62,
+          130 + i * 106,
+          1156,
+        )
+      }
+      key(
+        {
+          text: '← Part',
+          run: () => {
+            menu = (menu + 3) % 4
+            draw(current)
+          },
+        },
+        62,
+        1040,
+        270,
+      )
+      key(
+        {
+          text: 'Part →',
+          run: () => {
+            menu = (menu + 1) % 4
+            draw(current)
+          },
+        },
+        350,
+        1040,
+        270,
+      )
+      key(
+        {
+          text: 'Close',
+          run: () => {
+            menu = -1
+            draw(current)
+          },
+        },
+        900,
+        1040,
+        300,
+      )
+      map.needsUpdate = true
+      return
+    }
     font(32, 600)
     text(data.section || 'QUANTUM MUSEUM     /     ATRIUM', 62, 73, '#ff884a')
-    if (data.progress) text(data.progress, 1000, 73, '#a8c2db')
+    if (data.resume) {
+      font(32)
+      text(data.resume, 62, 860, '#9dddff')
+    }
+    if (data.progress) text(data.progress, 963, 73, '#a8c2db')
     font(68, 560)
     if (c.measureText(data.title).width > 1150)
       font(Math.floor((68 * 1150) / c.measureText(data.title).width), 560)
     text(data.title, 62, 171)
     let y = 251
     for (const paragraph of data.body.split('\n'))
-      y = para(paragraph, y, data.body.length > 270 ? 38 : 42) + 12
+      y = para(paragraph, y, data.body.length > 365 ? 34 : data.body.length > 270 ? 37 : 42) + 12
     if (data.comparison)
       for (const [name, odds] of data.comparison) {
         font(36, 550)
@@ -101,6 +173,7 @@ export function setupVR({ renderer, rig, reset, setXRStep }, model, step, popup)
       })
       y += 140
     }
+
     y = row(data.actions, y)
     font(38, 550)
     if (data.readout)
@@ -110,17 +183,32 @@ export function setupVR({ renderer, rig, reset, setXRStep }, model, step, popup)
       }
     if (data.explain) para(data.explain, y + 50, 37)
     row(data.controls, 940)
-    key({ text: '← Room', run: () => step(-1) }, 62, 1090, 285)
-    key({ text: 'Room →', run: () => step(1) }, 366, 1090, 285)
+    key({ text: '← Chapter', run: () => step(-1) }, 62, 1090, 285)
+    key({ text: 'Chapter →', run: () => step(1) }, 366, 1090, 285)
+    key(
+      {
+        text: 'Contents',
+        run: () => {
+          menu = wing(data.id)
+          draw(current)
+        },
+      },
+      672,
+      1090,
+      245,
+    )
     key({ text: 'Exit VR', run: () => xr.getSession()?.end() }, 937, 1090, 280)
     map.needsUpdate = true
   }
-  function aim(ctrl) {
+  function aim(ctrl, select = false) {
     raycaster.setFromXRController(ctrl)
     const hit = raycaster.intersectObject(board, false)[0]
     ctrl.children[0].scale.z = hit ? hit.distance : 4
     ctrl.children[1].visible = !!hit
-    if (!hit) return -1
+    if (!hit) {
+      pointXR?.(raycaster.ray, select)
+      return -1
+    }
     ctrl.children[1].position.z = -hit.distance + 0.012
     let x = hit.uv.x * W,
       y = (1 - hit.uv.y) * H
@@ -147,7 +235,7 @@ export function setupVR({ renderer, rig, reset, setXRStep }, model, step, popup)
       )
       orb(ctrl, 0.013, 0xff8844)
       ctrl.addEventListener('select', () => {
-        if (board.visible) targets[aim(ctrl)]?.run()
+        if (board.visible) targets[aim(ctrl, true)]?.run()
       })
       ctrl.addEventListener('squeezestart', () => step(1))
       return ctrl
@@ -185,6 +273,8 @@ export function setupVR({ renderer, rig, reset, setXRStep }, model, step, popup)
       try {
         if (!board) init()
         await xr.setSession(session)
+        menu = -1
+        enterVR()
         board.visible = true
         reset()
         draw(model())

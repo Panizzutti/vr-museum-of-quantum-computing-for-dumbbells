@@ -1,3 +1,5 @@
+import { chapters, section as sectionName, number, order } from './course.js'
+import { figure, settings } from './experiments.js'
 import { circuit, noFault } from './physics.js'
 import { initial, lesson, titles, pad, p0, bright, match } from './lessons.js'
 
@@ -464,7 +466,13 @@ function start(s) {
   if (s.id === 5) s.v = 2
 }
 export function enter(id) {
-  const s = { ...initial(id), page: 0, history: [], explore: false }
+  const s = {
+    ...initial(id),
+    page: 0,
+    history: [],
+    explore: false,
+    seed: 1 + Math.floor(Math.random() * 4294967000),
+  }
   start(s)
   return s
 }
@@ -485,18 +493,40 @@ export function tour(s, visit) {
   const key = (text, run, primary = false) => ({ text, run, primary })
   const advance = () => visit(1)
   if (!s.id) return { ...lesson(s), id: 0, controls: [key('Begin tour', advance, true)] }
-  const section = pad(s.id) + ' / ' + titles[s.id]
+  const section = sectionName(s.id)
+  const chapter = chapters[s.id]
   if (s.quiz) {
-    const l = lesson(s)
+    const l = chapter ? quizView(s, chapter.quiz) : lesson(s)
     controls.push(
       key('Review', () => {
         s.quiz = false
         s.answer = -1
       }),
     )
-    if (l.correct) controls.push(key(s.id === 8 ? 'Finish tour' : 'Next exhibit', advance, true))
+    if (l.correct)
+      controls.push(key(s.id === order.at(-1) ? 'Finish course' : 'Next chapter', advance, true))
     else if (s.answer !== -1) controls.push(key('Try again', () => (s.answer = -1), true))
     return { ...l, title: 'Your turn', section, id: s.id, controls }
+  }
+  if (chapter) {
+    const [title, body] = chapter.pages[s.page]
+    if (s.page) controls.push(key('Back', () => s.page--))
+    if (s.page + 1 < chapter.pages.length) controls.push(key('Continue', () => s.page++, true))
+    else controls.push(key('Try a question', () => (s.quiz = true), true))
+    const actions = settings[s.id].map((name, v) => key(name, () => (s.v = v)))
+    actions.forEach((a, i) => (a.active = s.v === i))
+    if ([31, 32].includes(s.id)) actions.push(key('Rerun', () => s.seed++))
+    const readout = figure(s).caption
+    return {
+      title,
+      body,
+      section,
+      progress: 'Step ' + (s.page + 1) + ' of ' + chapter.pages.length,
+      id: s.id,
+      actions,
+      controls,
+      readout,
+    }
   }
   if (s.explore) {
     controls.push(
@@ -570,3 +600,51 @@ export function tour(s, visit) {
     comparison,
   }
 }
+
+function quizView(s, q) {
+  const correct = s.answer === q.correct
+  return {
+    body: q.body,
+    correct,
+    actions: q.answers.map((text, i) => ({ text, active: s.answer === i, run: () => (s.answer = i) })),
+    readout: s.answer < 0 ? '' : correct ? 'That’s right' : 'Look again',
+    explain: s.answer < 0 ? '' : q.reason,
+  }
+}
+export const totalPages = (id) => chapters[id]?.pages.length ?? steps[id]?.length ?? 0
+export function seek(id, index) {
+  const s = enter(id)
+  const target = Math.min(totalPages(id) - 1, Math.max(0, Number.isInteger(index) ? index : 0))
+  if (chapters[id]) s.page = target
+  else
+    for (let i = 0; i < target; i++)
+      tour(s, () => {})
+        .controls.find((c) => c.primary)
+        .run()
+  return s
+}
+// Render the chapter and its sculpture from the same run, even when a reader
+// scrolls back over a random measurement or opens it in the guided view.
+export function readingPlan(current) {
+  const { id } = current
+  if (chapters[id])
+    return {
+      pages: chapters[id].pages,
+      at: (i) => ({ ...current, history: [], quiz: false, answer: -1, page: i }),
+    }
+  const s = structuredClone(current)
+  if (s.explore) back(s)
+  s.quiz = false
+  s.answer = -1
+  while (s.page + 1 < totalPages(id))
+    tour(s, () => {})
+      .controls.find((c) => c.primary)
+      .run()
+  const timeline = [...s.history, snapshot(s)]
+  const pages = timeline.map((step) => {
+    const l = tour(step, () => {})
+    return [l.title, l.body, l.readout, l.dots, l.comparison]
+  })
+  return { pages, at: (i) => structuredClone({ ...timeline[i], history: timeline.slice(0, i) }) }
+}
+export const sections = (id, current = enter(id)) => readingPlan(current).pages

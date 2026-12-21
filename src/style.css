@@ -140,7 +140,6 @@ nav button {
 #vr,
 .pager button,
 #help,
-#reset,
 .ghost,
 .close {
   border-radius: 100px;
@@ -154,7 +153,6 @@ nav button {
 #vr:hover,
 .pager button:hover,
 #help:hover,
-#reset:hover,
 .ghost:hover,
 .close:hover {
   background: #ffffff1a;
@@ -308,18 +306,6 @@ kbd:last-child {
   display: block;
   height: 2px;
   background: var(--orange);
-}
-#reset {
-  display: none;
-  position: absolute;
-  bottom: 5vh;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 14px;
-  padding: 12px 18px;
-}
-.free #reset {
-  display: flex;
 }
 .free #shade,
 .free main,
@@ -585,10 +571,6 @@ dialog p {
     width: 30px;
     height: 30px;
   }
-  #reset {
-    bottom: 12vh;
-    white-space: nowrap;
-  }
   .lesson main {
     max-height: 55dvh;
     padding: 10px 4px;
@@ -702,15 +684,7 @@ dialog p {
     gap: 10px;
   }
 }
-.free #reset {
-  max-width: 90vw;
-  white-space: nowrap;
-}
-@media (min-width: 741px) and (max-width: 1050px) {
-  .free #reset {
-    bottom: 13vh;
-  }
-}
+
 .progress {
   margin: 18px 0 -7px;
   color: #a8bed2;

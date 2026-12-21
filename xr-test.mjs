@@ -42,10 +42,11 @@ try {
     Object.defineProperty(navigator, 'xr', {
       value: { isSessionSupported: async () => true, requestSession: async () => session },
     })
+    const { order, number } = await import('/src/course.js')
     let state = enter(0)
     const model = () => tour(state, step)
     function step(n) {
-      state = enter(state.id + n)
+      state = enter(order[number(state.id) + n])
       ui.draw(model())
     }
     const ui = setupVR(
@@ -92,7 +93,7 @@ try {
     const id = state.id
     select(144, 980)
     let after = state.page
-    for (let i = 1; i <= 8; i++) {
+    for (let i = 1; i <= 32; i++) {
       state = enter(i)
       for (let k = 0; k < 12 && !state.quiz; k++) {
         ui.draw(model())
@@ -105,6 +106,10 @@ try {
         ui.draw(model())
       }
     }
+    select(770, 1120)
+    select(464, 1070)
+    select(327, 175)
+    if (state.id !== 1) throw Error('VR part navigation')
     state = enter(1)
     for (let k = 0; k < 10; k++)
       model()
@@ -112,6 +117,25 @@ try {
         .run()
     ui.draw(model())
     select(1065, 1120)
+    const { exhibit } = await import('/src/exhibits.js')
+    const { settings } = await import('/src/experiments.js')
+    for (let id = 9; id <= 32; id++) {
+      const groupRoot = group({ add() {} })
+      const tick = exhibit(id, groupRoot)
+      const sample = enter(id)
+      for (let v = 0; v < settings[id].length; v++) {
+        sample.v = v
+        tick(0.5, sample)
+        groupRoot.updateMatrixWorld(true)
+        groupRoot.traverse((o) => {
+          if (
+            o.matrixWorld.elements.some((a) => !Number.isFinite(a)) ||
+            o.geometry?.attributes.position.array.some((a) => !Number.isFinite(a))
+          )
+            errors.push([id, v, o.type, o.geometry?.type])
+        })
+      }
+    }
     return { entered, id, after, exited: !board.visible, errors }
   })
   console.log(result)
